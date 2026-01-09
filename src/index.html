@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body data-tauri-drag-region>
+    <div id="container">
+      
+      <div id="text-panel">
+        <div class="speed-row">
+          <span class="arrow">↑:</span>
+          <span id="speed-up">...</span>
+        </div>
+        <div class="speed-row">
+          <span class="arrow">↓:</span>
+          <span id="speed-down">...</span>
+        </div>
+      </div>
+
+      <canvas id="trafficGraph" width="130" height="40"></canvas>
+      
+    </div>
+  </body>
+</html>

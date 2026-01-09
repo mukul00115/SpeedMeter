@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic History</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: "Segoe UI", sans-serif;
+            padding: 0;
+            margin: 0;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: #1f1f1f;
+            padding: 15px;
+            text-align: center;
+            border-bottom: 2px solid #00ffff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        h2 {
+            margin: 0;
+            color: #00ffff;
+            letter-spacing: 1px;
+            font-size: 18px;
+        }
+
+        p {
+            margin: 5px 0 0;
+            color: #aaaaaa;
+            font-size: 12px;
+        }
+
+        /* Graph Section */
+        .chart-container {
+            padding: 20px;
+            background: #181818;
+            border-bottom: 1px solid #333;
+            height: 250px;
+            /* Graph ki height */
+        }
+
+        /* Table Section */
+        .container {
+            padding: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #1e1e1e;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        thead {
+            background: #00aaaa;
+            color: white;
+        }
+
+        th,
+        td {
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        td {
+            border-bottom: 1px solid #333;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background-color: #2a2a2a;
+        }
+
+        /* Colors */
+        .date {
+            color: #dddddd;
+            font-weight: 500;
+        }
+
+        .up {
+            color: #ffaa00;
+            font-family: monospace;
+        }
+
+        .down {
+            color: #00ffff;
+            font-family: monospace;
+        }
+
+        .total {
+            color: #ffffff;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #121212;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h2>📊 TRAFFIC HISTORY</h2>
+        <p>Daily Usage & Statistics</p>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="trafficChart"></canvas>
+    </div>
+
+    <div class="container">
+        <table id="history-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Up</th>
+                    <th>Down</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="4" style="text-align:center; padding: 20px; color: #888;">Loading data...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const { invoke } = window.__TAURI__.core;
+        let myChart = null;
+
+        // Bytes formatter
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Helper: Bytes to MB (Graph ke liye)
+        function bytesToMB(bytes) {
+            return (bytes / (1024 * 1024)).toFixed(2);
+        }
+
+        // Chart Render Function
+        function renderChart(dates, uploads, downloads) {
+            const ctx = document.getElementById('trafficChart').getContext('2d');
+
+            // Purana chart hatao agar exist karta hai
+            if (myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: 'Download (MB)',
+                            data: downloads,
+                            backgroundColor: 'rgba(0, 255, 255, 0.7)', // Cyan
+                            borderColor: '#00ffff',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Upload (MB)',
+                            data: uploads,
+                            backgroundColor: 'rgba(255, 170, 0, 0.7)', // Orange
+                            borderColor: '#ffaa00',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: 'white' } },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: '#aaaaaa' },
+                            grid: { color: '#333' }
+                        },
+                        x: {
+                            ticks: { color: '#aaaaaa' },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function loadData() {
+            try {
+                // Backend se data mango
+                const records = await invoke('get_traffic_history');
+                const tbody = document.querySelector("#history-table tbody");
+
+                if (records.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="4" style="text-align:center; padding: 40px 20px; color: #666;">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                                <div style="font-size: 14px; font-weight: 500; color: #888;">No Data Yet</div>
+                                <div style="font-size: 11px; margin-top: 5px;">Your daily usage will appear here.</div>
+                            </td>
+                        </tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = "";
+
+                // --- GRAPH PREPARATION ---
+                // Sirf last 7 days ka data graph mein dikhayenge
+                let graphData = records.slice(-7);
+                let labels = graphData.map(r => r.date.slice(5)); // Date "MM-DD" format mein
+                let upData = graphData.map(r => bytesToMB(r.upload));
+                let downData = graphData.map(r => bytesToMB(r.download));
+
+                renderChart(labels, upData, downData);
+
+                // --- TABLE POPULATION ---
+                // Table mein saara data (Naye se Purana)
+                records.reverse().forEach(item => {
+                    const row = document.createElement("tr");
+                    const total = item.upload + item.download;
+
+                    row.innerHTML = `
+                        <td class="date">${item.date}</td>
+                        <td class="up">${formatBytes(item.upload)}</td>
+                        <td class="down">${formatBytes(item.download)}</td>
+                        <td class="total">${formatBytes(total)}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error("Error loading history:", error);
+            }
+        }
+
+        loadData();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,33 @@
+[package]
+name = "speedmeter"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+name = "speedmeter_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+sysinfo = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-autostart = "2"
+chrono = { version = "0.4", features = ["serde"] }
+tauri-plugin-notification = "2"
+tauri-plugin-global-shortcut = "2"
+windows = { version = "0.61.0", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Shell",
+  "Win32_Graphics_Gdi" 
+] }
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true #
+opt-level = "z"
+strip = true

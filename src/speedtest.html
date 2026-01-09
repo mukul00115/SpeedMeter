@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Meter Test</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap');
+
+        body {
+            background-color: #141526;
+            color: #fff;
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .top-bar { 
+            width: 100%; 
+            padding: 15px; 
+            text-align: center; 
+            color: #6d7581; 
+            font-weight: 600; 
+            letter-spacing: 2px; 
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+
+        /* GAUGE WRAPPER */
+        .gauge-wrapper {
+            position: relative;
+            width: 320px;
+            height: 320px;
+            display: grid;
+            place-items: center;
+            margin-top: -20px;
+            margin-bottom: 10px; 
+        }
+
+        svg { 
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            overflow: visible; 
+            z-index: 1;
+        }
+        
+        .gauge-bg {
+            fill: none;
+            stroke: #1a1c2e; 
+            stroke-width: 14; 
+            stroke-linecap: round;
+        }
+
+        .gauge-progress {
+            fill: none;
+            stroke: url(#gradient);
+            stroke-width: 14;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.1s linear; 
+            filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.3));
+        }
+
+        .tick-text {
+            font-size: 10px;
+            fill: #6d7581;
+            font-weight: 700;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        /* CENTER UI */
+        .center-ui {
+            z-index: 10;
+            position: relative;
+            width: 140px;
+            height: 140px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* GO BUTTON */
+        .go-btn {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: 800;
+            color: #fff;
+            cursor: pointer;
+            background: #141526; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            transition: all 0.2s ease-out;
+            position: absolute;
+            z-index: 20;
+        }
+        .go-btn:hover {
+            border-color: #00ffff;
+            color: #00ffff;
+            box-shadow: 0 0 30px rgba(0,255,255,0.15);
+            transform: scale(1.05);
+        }
+
+        .speed-readout {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .main-val { font-size: 52px; font-weight: 400; color: #fff; letter-spacing: -2px; line-height: 1; }
+        .main-unit { font-size: 13px; color: #00ffff; font-weight: 600; margin-top: 5px; }
+
+        .status-msg {
+            position: absolute;
+            bottom: -50px;
+            font-size: 12px;
+            color: #00ffff;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            width: 200px;
+            text-align: center;
+        }
+
+        /* COPY BUTTON STYLE */
+        #copy-btn {
+            position: absolute;
+            bottom: -90px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #444;
+            border-radius: 20px;
+            color: #aaa;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 1px;
+            display: none;
+            z-index: 50;
+            transition: all 0.2s;
+        }
+        #copy-btn:hover {
+            border-color: #00ffff;
+            color: #fff;
+            background: rgba(0, 255, 255, 0.1);
+        }
+
+        /* CONTROLS (Stop Button Area) */
+        .controls-container {
+            width: 100%;
+            height: 40px; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .stop-btn {
+            display: none; 
+            padding: 8px 25px;
+            background: rgba(255, 50, 50, 0.15);
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            font-weight: 700;
+            font-size: 13px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 1px;
+        }
+        .stop-btn:hover {
+            background: rgba(255, 50, 50, 0.3);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.3);
+        }
+
+        /* GRAPH */
+        .graph-container {
+            width: 280px;
+            height: 50px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* STATS */
+        .stats-footer {
+            display: flex;
+            justify-content: space-around;
+            width: 90%;
+            margin-top: 0px; 
+        }
+        .stat-box { text-align: center; width: 30%; }
+        .stat-label { font-size: 10px; font-weight: 700; color: #505560; margin-bottom: 5px; letter-spacing: 0.5px; }
+        .stat-val { font-size: 20px; font-weight: 600; color: #fff; }
+        .unit { font-size: 10px; color: #505560; }
+        
+        .c-cyan { color: #00ffff; text-shadow: 0 0 10px rgba(0,255,255,0.4); }
+        .c-purple { color: #aa00ff; text-shadow: 0 0 10px rgba(170,0,255,0.4); }
+
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">SPEED METER TEST</div>
+
+    <div class="gauge-wrapper">
+        <svg id="gauge-svg" width="320" height="320" viewBox="0 0 320 320">
+            <defs>
+                <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#00ffff;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#0077ff;stop-opacity:1" />
+                </linearGradient>
+                <linearGradient id="gradient-up" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#aa00ff;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#ff0099;stop-opacity:1" />
+                </linearGradient>
+            </defs>
+
+            <path class="gauge-bg" id="track-path" />
+            <path class="gauge-progress" id="progress-path" />
+            <g id="ticks-group"></g>
+        </svg>
+
+        <div class="center-ui">
+            <div class="go-btn" id="go-btn" onclick="startTest()">GO</div>
+            
+            <div class="speed-readout" id="speed-readout">
+                <div class="main-val" id="main-val">0.0</div>
+                <div class="main-unit">Mbps</div>
+            </div>
+            
+            <div class="status-msg" id="status-msg"></div>
+
+            <div id="copy-btn" onclick="copyResult()">COPY RESULT</div>
+        </div>
+    </div>
+
+    <div class="controls-container">
+        <div class="stop-btn" id="stop-btn" onclick="stopTest()">STOP TEST</div>
+    </div>
+
+    <div class="graph-container">
+        <canvas id="liveGraph" width="280" height="50"></canvas>
+    </div>
+
+    <div class="stats-footer">
+        <div class="stat-box">
+            <div class="stat-label">PING</div>
+            <div class="stat-val" id="val-ping">--</div>
+            <div class="unit">ms</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">DOWNLOAD</div>
+            <div class="stat-val" id="val-down">--</div>
+            <div class="unit">Mbps</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">UPLOAD</div>
+            <div class="stat-val" id="val-up">--</div>
+            <div class="unit">Mbps</div>
+        </div>
+    </div>
+
+    <script>
+        const { invoke } = window.__TAURI__.core;
+
+        let isRunning = false;
+        let abortController = null; 
+
+        // --- GRAPH & GAUGE SETUP ---
+        const canvas = document.getElementById('liveGraph');
+        const ctx = canvas.getContext('2d');
+        const maxPoints = 50;
+        let graphData = new Array(maxPoints).fill(0);
+
+        function resetGraph() {
+            graphData = new Array(maxPoints).fill(0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        function updateGraph(value, type) {
+            graphData.push(value); graphData.shift();
+            const w = canvas.width; const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            const color = type === 'down' ? '#00ffff' : '#aa00ff';
+            const maxVal = Math.max(...graphData, 10); 
+            ctx.beginPath(); ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.lineJoin = "round";
+            graphData.forEach((val, index) => {
+                const x = (index / (maxPoints - 1)) * w;
+                const y = h - ((val / maxVal) * (h - 4)) - 2;
+                if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            ctx.lineTo(w, h); ctx.lineTo(0, h);
+            ctx.fillStyle = type === 'down' ? "rgba(0, 255, 255, 0.1)" : "rgba(170, 0, 255, 0.1)";
+            ctx.fill();
+        }
+
+        // SVG SETUP
+        const CX = 160; const CY = 160; const RADIUS = 130; const TEXT_RADIUS = 105; 
+        const START_DEG = 135; const END_DEG = 405; const TOTAL_DEG = END_DEG - START_DEG; 
+        const svg = document.getElementById('gauge-svg');
+        const ticksGroup = document.getElementById('ticks-group');
+        const trackPath = document.getElementById('track-path');
+        const progressPath = document.getElementById('progress-path');
+
+        function getCoords(degrees, radius) {
+            const radians = degrees * (Math.PI / 180);
+            return { x: CX + radius * Math.cos(radians), y: CY + radius * Math.sin(radians) };
+        }
+        function describeArc(x, y, radius, startAngle, endAngle) {
+            const start = getCoords(startAngle, radius);
+            const end = getCoords(endAngle, radius);
+            const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
+            return [ "M", start.x, start.y, "A", radius, radius, 0, largeArcFlag, 1, end.x, end.y ].join(" ");
+        }
+        const d = describeArc(CX, CY, RADIUS, START_DEG, END_DEG);
+        trackPath.setAttribute("d", d); progressPath.setAttribute("d", d);
+        const TOTAL_LEN = progressPath.getTotalLength();
+        progressPath.style.strokeDasharray = TOTAL_LEN; progressPath.style.strokeDashoffset = TOTAL_LEN;
+
+        const ANCHORS = [ {label:"0",speed:0,angle:135}, {label:"1",speed:1,angle:162}, {label:"3",speed:3,angle:189}, {label:"5",speed:5,angle:216}, {label:"7",speed:7,angle:243}, {label:"10",speed:10,angle:270}, {label:"15",speed:15,angle:297}, {label:"20",speed:20,angle:324}, {label:"30",speed:30,angle:351}, {label:"50",speed:50,angle:378}, {label:"100+",speed:100,angle:405} ];
+        ANCHORS.forEach(anchor => {
+            const pos = getCoords(anchor.angle, TEXT_RADIUS);
+            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.setAttribute("x", pos.x); text.setAttribute("y", pos.y);
+            text.setAttribute("class", "tick-text"); text.textContent = anchor.label;
+            ticksGroup.appendChild(text);
+        });
+
+        // UI ELEMENTS - defined globally so startTest can see them
+        const goBtn = document.getElementById('go-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const speedReadout = document.getElementById('speed-readout');
+        const mainVal = document.getElementById('main-val');
+        const statusMsg = document.getElementById('status-msg');
+        const valPing = document.getElementById('val-ping');
+        const valDown = document.getElementById('val-down');
+        const valUp = document.getElementById('val-up');
+
+        function setGauge(mbps) {
+            let targetAngle = START_DEG;
+            if (mbps >= 100) targetAngle = END_DEG;
+            else {
+                for (let i = 0; i < ANCHORS.length - 1; i++) {
+                    const curr = ANCHORS[i]; const next = ANCHORS[i+1];
+                    if (mbps >= curr.speed && mbps <= next.speed) {
+                        const rangeSpeed = next.speed - curr.speed;
+                        const rangeAngle = next.angle - curr.angle;
+                        const percent = (mbps - curr.speed) / rangeSpeed;
+                        targetAngle = curr.angle + (rangeAngle * percent);
+                        break;
+                    }
+                }
+            }
+            const angleProgress = (targetAngle - START_DEG) / TOTAL_DEG;
+            const drawLength = TOTAL_LEN * (1 - angleProgress);
+            progressPath.style.strokeDashoffset = drawLength;
+        }
+
+        function copyResult() {
+            const down = valDown.innerText;
+            const up = valUp.innerText;
+            const ping = valPing.innerText;
+            const text = `🚀 Speed Test Result\n⬇️ Download: ${down} Mbps\n⬆️ Upload: ${up} Mbps\n📶 Ping: ${ping} ms`;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = copyBtn.innerText;
+                copyBtn.innerText = "COPIED!";
+                copyBtn.style.borderColor = "#00ffff";
+                copyBtn.style.color = "#00ffff";
+                
+                setTimeout(() => {
+                    copyBtn.innerText = "COPY RESULT";
+                    copyBtn.style.borderColor = "#444";
+                    copyBtn.style.color = "#aaa";
+                }, 2000);
+            }).catch(err => console.error('Failed to copy', err));
+        }
+
+        function stopTest() {
+            if(!isRunning) return;
+            isRunning = false; 
+            if(abortController) abortController.abort();
+            statusMsg.innerText = "STOPPED";
+            resetUI();
+        }
+
+        function resetUI() {
+            stopBtn.style.display = "none";
+            copyBtn.style.display = "none";
+            goBtn.style.display = "flex";
+            goBtn.style.transform = "scale(1)";
+            goBtn.style.opacity = "1";
+            speedReadout.style.opacity = "0";
+            setGauge(0);
+            resetGraph();
+        }
+
+        // --- HTTP PING FALLBACK ---
+        async function getHttpPing() {
+            try {
+                const start = performance.now();
+                await fetch("https://speed.cloudflare.com/__down?bytes=0", { 
+                    method: 'HEAD', 
+                    cache: "no-store", 
+                    mode: 'no-cors' 
+                });
+                const end = performance.now();
+                return (end - start).toFixed(0);
+            } catch (err) {
+                return "ERR";
+            }
+        }
+
+        async function startTest() {
+            if(isRunning) return; 
+            isRunning = true;
+            abortController = new AbortController(); 
+
+            copyBtn.style.display = "none";
+            goBtn.style.transform = "scale(0)"; goBtn.style.opacity = "0";
+            setTimeout(() => { goBtn.style.display = "none"; stopBtn.style.display = "flex"; }, 200);
+            
+            speedReadout.style.opacity = "1";
+            valPing.innerText = "--"; valDown.innerText = "--"; valUp.innerText = "--";
+            valPing.className = "stat-val"; valDown.className = "stat-val"; valUp.className = "stat-val";
+            resetGraph(); setGauge(0); 
+            statusMsg.innerText = "Connecting...";
+            
+            // --- PING TEST ---
+            try {
+                if(!isRunning) return; 
+                let p = await invoke('run_ping_test');
+                if(p.includes("ERR") || p === "" || p === "0 ms") {
+                    const jsPing = await getHttpPing();
+                    valPing.innerText = jsPing;
+                } else {
+                    valPing.innerText = p.replace('ms', '').trim();
+                }
+            } catch { 
+                const jsPing = await getHttpPing();
+                valPing.innerText = jsPing;
+            }
+            valPing.classList.add('c-cyan');
+
+            // --- DOWNLOAD ---
+            if(!isRunning) return;
+            statusMsg.innerText = "DOWNLOAD";
+            valDown.classList.add('c-cyan');
+            progressPath.style.stroke = "url(#gradient)";
+            
+            const dl = await runTrafficTest('down', 10000);
+            if(!isRunning) return; 
+            valDown.innerText = dl;
+            valDown.classList.remove('c-cyan');
+
+            setGauge(0); resetGraph(); 
+            await new Promise(r => setTimeout(r, 400));
+
+            // --- UPLOAD ---
+            if(!isRunning) return;
+            statusMsg.innerText = "UPLOAD";
+            valUp.classList.add('c-purple');
+            progressPath.style.stroke = "url(#gradient-up)";
+            
+            const ul = await runTrafficTest('up', 10000);
+            if(!isRunning) return;
+            valUp.innerText = ul;
+            valUp.classList.remove('c-purple');
+
+            statusMsg.innerText = "";
+            isRunning = false;
+            
+            stopBtn.style.display = "none";
+            goBtn.style.display = "flex";
+            goBtn.style.transform = "scale(1)";
+            goBtn.style.opacity = "1";
+            resetGraph(); 
+            setGauge(0); 
+            mainVal.innerText = "0.0";
+            copyBtn.style.display = "block";
+        }
+
+        async function runTrafficTest(type, duration) {
+            const start = performance.now();
+            const end = start + duration;
+            let loaded = 0;
+            let final = "0.0";
+            const url = type === 'down' ? "https://speed.cloudflare.com/__down?bytes=25000000" : "https://speed.cloudflare.com/__up";
+            const chunk = new Uint8Array(200 * 1024); 
+
+            while(performance.now() < end) {
+                if(!isRunning) break; 
+
+                try {
+                    if (type === 'down') {
+                        const res = await fetch(url + "&t=" + Math.random(), { signal: abortController.signal });
+                        const reader = res.body.getReader();
+                        while(true) {
+                            if(!isRunning) { reader.cancel(); break; }
+                            if(performance.now() >= end) { reader.cancel(); break; }
+                            
+                            const {done, value} = await reader.read();
+                            if(done) break;
+                            loaded += value.length;
+                            updateUI(start, loaded, type);
+                        }
+                    } else {
+                        await fetch(url, { method: 'POST', body: chunk, mode: 'cors', signal: abortController.signal });
+                        loaded += chunk.length;
+                        updateUI(start, loaded, type);
+                    }
+                } catch(e) { 
+                    if(!isRunning) break; 
+                    if(type === 'up') await new Promise(r => setTimeout(r, 100));
+                }
+            }
+            function updateUI(s, b, t) {
+                if(!isRunning) return; 
+                const e = (performance.now() - s) / 1000;
+                if(e > 0.1) {
+                    const m = ((b * 8) / (1024*1024) / e).toFixed(1);
+                    mainVal.innerText = m;
+                    setGauge(parseFloat(m));
+                    updateGraph(parseFloat(m), t);
+                    final = m;
+                }
+            }
+            return final;
+        }
+    </script>
+</body>
+</html>
